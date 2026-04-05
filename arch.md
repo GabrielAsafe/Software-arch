@@ -1730,3 +1730,244 @@ A forma certa de começar não é “compilar kernel e depois portar Wine”.
 **kernel → display/input → backend gráfico → sessão → runtime nativo → runtime Wine**.
 
 Se quiseres, no próximo passo eu posso transformar isto num **roadmap de 90 dias**, com entregáveis semanais e árvore inicial de repositório.
+
+
+
+
+Boa — isso é exatamente o **boot real de sistemas embedded** (tipo o teu console).
+Vou traduzir e explicar passo a passo 👇
+
+---
+
+# 🧠 A frase original
+
+> “boot process is simple
+> SoC has a boot0 that loads uboot from SD
+> uboot loads linux kernel, etc”
+
+---
+
+# 🔍 O que isso significa (tradução direta)
+
+👉 “O processo de boot é simples
+👉 O SoC tem um boot0 que carrega o U-Boot do cartão SD
+👉 O U-Boot carrega o kernel Linux, etc”
+
+---
+
+# 🧱 Como isso funciona na prática
+
+## 1. Boot ROM (boot0 dentro do SoC)
+
+![Image](https://media.licdn.com/dms/image/v2/D5622AQFYLZ8SQQQcjw/feedshare-shrink_800/B56ZuC9mpmG0Ag-/0/1767428746938?e=2147483647\&t=ExbqjDie-pObSK32lvB4bX5OnOS9XI2JsA2IUj0ewCI\&v=beta)
+
+![Image](https://wiki.loliot.net/img/linux/linux-uboot/www-uefi-org.png)
+
+![Image](https://media.licdn.com/dms/image/v2/C4D12AQFjTz_3qvtqzQ/article-inline_image-shrink_1000_1488/article-inline_image-shrink_1000_1488/0/1620846923833?e=1775692800\&t=jKz-CioF-3_XJcxvRCoVCoKiX0vcDyOF48ukjE7ljno\&v=beta)
+
+![Image](https://www.rocketboards.org/foswiki/pub/Documentation/SingleImageBoot/linux_boot_flow2.png)
+
+👉 Dentro do chip (SoC) existe um código fixo chamado:
+
+* **boot ROM** (ou boot0)
+
+📌 Características:
+
+* gravado no hardware (não dá pra mudar)
+* primeira coisa que roda quando ligas o console
+
+👉 Ele faz algo muito simples:
+
+* procura um dispositivo de boot (SD, eMMC, NAND…)
+* lê um bloco específico (onde está o bootloader)
+
+---
+
+## 2. Carregar o bootloader (U-Boot)
+
+👉 O boot0 carrega o:
+
+* U-Boot
+
+📌 O que é o U-Boot?
+
+* bootloader padrão em sistemas embedded
+* equivalente ao GRUB, mas para ARM/embedded
+
+👉 Ele é lido do:
+
+* cartão SD (no teu caso)
+
+---
+
+## 3. O que o U-Boot faz
+
+![Image](https://upload.wikimedia.org/wikipedia/commons/9/9e/U-Boot_Logo.svg)
+
+![Image](https://media.licdn.com/dms/image/v2/C4D12AQFjTz_3qvtqzQ/article-inline_image-shrink_1000_1488/article-inline_image-shrink_1000_1488/0/1620846923833?e=1775692800\&t=jKz-CioF-3_XJcxvRCoVCoKiX0vcDyOF48ukjE7ljno\&v=beta)
+
+![Image](https://www.rocketboards.org/foswiki/pub/Documentation/SingleImageBoot/linux_boot_flow2.png)
+
+![Image](https://www.rocketboards.org/foswiki/pub/Documentation/SingleImageBoot/uboot_boot_flow.png)
+
+Depois de carregar, o U-Boot:
+
+1. inicializa hardware básico
+2. lê ficheiros do storage (SD, etc)
+3. carrega:
+
+* kernel Linux (`zImage`, `Image`)
+* device tree (`.dtb`)
+* initramfs (às vezes)
+
+👉 e depois executa:
+
+```bash
+bootm / bootz
+```
+
+---
+
+## 4. Kernel Linux
+
+👉 Agora entra o kernel:
+
+* inicializa CPU, memória, drivers
+* monta rootfs
+* arranca o sistema
+
+---
+
+# 🔁 Fluxo completo (simplificado)
+
+```text
+[POWER ON]
+↓
+boot0 (ROM dentro do SoC)
+↓
+carrega U-Boot do SD
+↓
+U-Boot
+↓
+carrega kernel + dtb (+ initramfs)
+↓
+Linux kernel
+↓
+root filesystem
+↓
+init (systemd ou outro)
+↓
+teu sistema (muOS ou outro)
+```
+
+---
+
+# 🧠 O que isso significa para o teu projeto
+
+Essa frase tem uma implicação MUITO importante:
+
+## 👉 Tu NÃO controlas o boot0
+
+* está dentro do chip
+* não podes alterar
+
+---
+
+## 👉 Tu controlas o resto
+
+Tu podes mexer em:
+
+### 1. U-Boot
+
+* configurar boot
+* mudar argumentos do kernel
+* escolher rootfs
+* debug
+
+---
+
+### 2. Kernel
+
+* compilar o teu
+* ativar GPU/input/audio/etc
+
+---
+
+### 3. Root filesystem
+
+* tua stack completa
+* Wine, inputd, graphicsd, etc
+
+---
+
+# ⚠️ Insight importante (nível engenharia)
+
+Esse tipo de sistema NÃO usa:
+
+* BIOS
+* UEFI
+* GRUB
+
+👉 Usa:
+
+```text
+boot ROM → U-Boot → Linux
+```
+
+---
+
+# 🔥 Porque isso é “simple”
+
+Comparado a PC:
+
+```text
+BIOS → UEFI → GRUB → kernel → init → systemd → ...
+```
+
+Embedded é:
+
+```text
+ROM → U-Boot → kernel → init
+```
+
+👉 menos camadas
+👉 mais controlo
+👉 menos abstração
+
+---
+
+# 🧠 Tradução final (em linguagem normal)
+
+> “O boot é simples: o chip tem um código interno que carrega o U-Boot do cartão SD, e o U-Boot depois carrega o kernel Linux e o resto do sistema.”
+
+---
+
+# 🚀 O que isso muda pra ti
+
+Para o teu projeto “do zero”:
+
+👉 Tu vais trabalhar principalmente em:
+
+1. kernel
+2. rootfs
+3. runtime
+
+👉 E talvez:
+4. configurar U-Boot
+
+👉 Mas NÃO:
+
+* mexer no boot0
+
+---
+
+# 💡 Próximo passo lógico
+
+Se quiseres avançar nesse roadmap, o próximo passo natural é:
+
+👉 eu mostrar **como extrair/configurar o U-Boot do teu console**
+ou
+👉 como montar um SD bootável com kernel + rootfs teu
+
+Só diz 👍
+
